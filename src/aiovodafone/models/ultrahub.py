@@ -86,19 +86,18 @@ class VodafoneStationUltraHubApi(VodafoneStationCommonApi):
 
     async def _post_login(self, push: bool) -> dict[str, Any]:
         """Post encrypted credentials to the login page."""
-        returned_keys = await self._obtain_hub_keys()
-
-        password = self._encrypt_string(
-            returned_keys["passphrase"], returned_keys["salt"]
-        )
-        payload = {
-            "__id": self.id,
-            "X_VODAFONE_Password": password,
-            "Push": str(push).lower(),
-            "csrf_token": self.csrf_token,
-        }
-
         try:
+            returned_keys = await self._obtain_hub_keys()
+
+            password = self._encrypt_string(
+                returned_keys["passphrase"], returned_keys["salt"]
+            )
+            payload = {
+                "__id": self.id,
+                "X_VODAFONE_Password": password,
+                "Push": str(push).lower(),
+                "csrf_token": self.csrf_token,
+            }
             reply_json = await self._auto_hub_request_page_result(
                 HTTPMethod.POST,
                 "api/users/login.jst",

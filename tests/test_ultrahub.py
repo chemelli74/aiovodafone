@@ -259,15 +259,35 @@ def test_login_already_logged(base_url: URL) -> None:
     assert session.cookie_jar.cleared is True
 
 
-def test_login_timeout_raises_cannot_connect(base_url: URL) -> None:
+@pytest.mark.parametrize(
+    "replies",
+    [
+        pytest.param(
+            [{"csrf_token": "t", "X_INTERNAL_ID": 7}],
+            id="key_fetch",
+        ),
+        pytest.param(
+            [
+                {"csrf_token": "t", "X_INTERNAL_ID": 7},
+                {"X_VODAFONE_WebUISecret": "test_secret"},
+            ],
+            id="login_post",
+        ),
+        pytest.param(
+            [
+                {"csrf_token": "t", "X_INTERNAL_ID": 7},
+                {"X_VODAFONE_WebUISecret": "test_secret"},
+                {"X_INTERNAL_Is_Duplicate": "true"},
+            ],
+            id="retry_key_fetch",
+        ),
+    ],
+)
+def test_login_timeout_raises_cannot_connect(
+    base_url: URL, replies: list[dict[str, Any]]
+) -> None:
     """Ensure a login request timeout raises CannotConnect and cleans session."""
-    api, session = _replying_api(
-        base_url,
-        [
-            {"csrf_token": "t", "X_INTERNAL_ID": 7},
-            {"X_VODAFONE_WebUISecret": "test_secret"},
-        ],
-    )
+    api, session = _replying_api(base_url, replies)
     with pytest.raises(CannotConnect):
         asyncio.run(api.login())
     assert api.csrf_token == ""
