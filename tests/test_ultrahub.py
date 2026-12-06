@@ -185,6 +185,21 @@ def test_login_raises_when_missing_csrf(
         asyncio.run(api.login())
 
 
+def test_login_force_logout_keeps_csrf_token(base_url: URL) -> None:
+    """Ensure force_logout reuses the current csrf token."""
+    api, _ = _replying_api(
+        base_url,
+        [
+            {"X_INTERNAL_ID": 7},
+            {"X_VODAFONE_WebUISecret": "test_secret"},
+            {},
+        ],
+    )
+    api.csrf_token = "old"
+    assert asyncio.run(api.login(force_logout=True)) is True
+    assert api.csrf_token == "old"
+
+
 def test_login_invalid_password(base_url: URL) -> None:
     """Ensure invalid password status raises CannotAuthenticate."""
     api, session = _replying_api(
