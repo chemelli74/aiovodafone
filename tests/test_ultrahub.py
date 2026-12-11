@@ -11,7 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
 
-import orjson
+import meteorjson
 import pytest
 from aiohttp import ClientResponseError
 
@@ -341,7 +341,7 @@ def test_simple_methods(base_url: URL, monkeypatch: pytest.MonkeyPatch) -> None:
     """Ensure simple and unsupported API methods return expected defaults/errors."""
     api = _api(base_url)
 
-    fixture_json = orjson.loads(
+    fixture_json = meteorjson.loads(
         Path(__file__)
         .parent.joinpath("fixtures", "ultrahub", "wifi_data.json")
         .read_text(encoding="utf-8")
@@ -356,7 +356,7 @@ def test_simple_methods(base_url: URL, monkeypatch: pytest.MonkeyPatch) -> None:
             return {
                 "aps": [
                     {
-                        "Security_KeyPassphrase": orjson.dumps(
+                        "Security_KeyPassphrase": meteorjson.dumps(
                             fixture_json["encrypted_data"]
                         )
                     }
@@ -396,7 +396,7 @@ def test_get_wifi_data_overrides_wrong_iter(
     """Ensure a wrong iter reported by newer firmware does not break decryption."""
     api = _api(base_url)
 
-    fixture_json = orjson.loads(
+    fixture_json = meteorjson.loads(
         Path(__file__)
         .parent.joinpath("fixtures", "ultrahub", "wifi_data.json")
         .read_text(encoding="utf-8")
@@ -409,7 +409,9 @@ def test_get_wifi_data_overrides_wrong_iter(
         if _args[1] == "api/wifi/ssids/list.jst":
             return {"ssids": fixture_json["ssid_list"]}
         if _args[1] == "api/wifi/aps/list.jst":
-            return {"aps": [{"Security_KeyPassphrase": orjson.dumps(encrypted_data)}]}
+            return {
+                "aps": [{"Security_KeyPassphrase": meteorjson.dumps(encrypted_data)}]
+            }
         return {}
 
     async def _qr(*_args: object, **_kwargs: object) -> object:

@@ -10,7 +10,7 @@ from datetime import UTC
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
-import orjson
+import meteorjson
 import pytest
 from aiohttp import ClientConnectorError
 
@@ -39,7 +39,7 @@ WIFI_CASES_DIR = Path(__file__).parent.joinpath("fixtures", "sercomm")
 WIFI_RAW_CASES = cast(
     "list[dict[str, object]]",
     [
-        orjson.loads(path.read_text(encoding="utf-8"))
+        meteorjson.loads(path.read_text(encoding="utf-8"))
         for path in sorted(WIFI_CASES_DIR.glob("*.json"))
     ],
 )
@@ -249,7 +249,7 @@ def test_build_payload_and_wifi_helpers(base_url: URL) -> None:
     """Ensure payload conversion and Wi-Fi helper format logic works."""
     api = _api(base_url)
     payload = build_json_from_sjcl({"x": b"y", "v": 1})
-    assert orjson.loads(payload) == {"x": "y", "v": 1}
+    assert meteorjson.loads(payload) == {"x": "y", "v": 1}
     assert (
         asyncio.run(
             _acall(
@@ -309,7 +309,7 @@ def test_format_sensor_wifi_data(
     expected_absent = cast("list[str]", wifi_raw_case["expected_absent"])
 
     def _decrypt(*_args: object, **_kwargs: object) -> str:
-        return orjson.dumps(raw).decode("utf-8")
+        return meteorjson.dumps(raw).decode("utf-8")
 
     async def _qr(*_args: object, **_kwargs: object) -> object:
         return b"qr"

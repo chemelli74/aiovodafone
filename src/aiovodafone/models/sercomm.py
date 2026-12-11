@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 from http import HTTPMethod, HTTPStatus
 from typing import Any, cast
 
-import orjson
+import meteorjson
 from aiohttp import (
     ClientConnectorError,
     ClientSession,
@@ -252,7 +252,7 @@ class VodafoneStationSercommApi(VodafoneStationCommonApi):
         """Format WI-FI data as dict."""
         self._wifi_plain_data = wifi_plain_data = {
             k: v
-            for d in orjson.loads(self._sjcl_decrypt(encrypted_data))
+            for d in meteorjson.loads(self._sjcl_decrypt(encrypted_data))
             for k, v in d.items()
         }
 

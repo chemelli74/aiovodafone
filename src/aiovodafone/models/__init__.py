@@ -8,7 +8,7 @@ from enum import StrEnum
 from http import HTTPStatus
 from typing import Any, cast
 
-import orjson
+import meteorjson
 from aiohttp import (
     ClientConnectorError,
     ClientConnectorSSLError,
@@ -143,8 +143,8 @@ async def get_device_type(
                         response_json: dict[str, Any] = {}
                         if response.content_type == "application/json":
                             try:
-                                response_json = orjson.loads(response_text)
-                            except orjson.JSONDecodeError:
+                                response_json = meteorjson.loads(response_text)
+                            except meteorjson.JSONDecodeError:
                                 _LOGGER.debug(
                                     "Failed to decode JSON response from %s", url
                                 )
