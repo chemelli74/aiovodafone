@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from http import HTTPMethod
 from typing import Any, cast
 
-import orjson
+import meteorjson
 from aiohttp import (
     ClientSession,
 )
@@ -268,7 +268,7 @@ class VodafoneStationUltraHubApi(VodafoneStationCommonApi):
             "on": 1 if ssids_json["ssids"][2]["Enable"] == "true" else 0,
         }
 
-        json = orjson.loads(keypass_json["aps"][0]["Security_KeyPassphrase"])
+        json = meteorjson.loads(keypass_json["aps"][0]["Security_KeyPassphrase"])
 
         sjcl = SJCL()
         sjcl.salt_size = len(retuned_keys["salt"])
