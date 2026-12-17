@@ -40,6 +40,23 @@ def _api(base_url: URL) -> VodafoneStationUltraHubApi:
     )
 
 
+def _replying_api(
+    base_url: URL, replies: list[dict[str, Any]]
+) -> tuple[VodafoneStationUltraHubApi, FakeSession]:
+    """Return an API whose session answers with replies, then times out."""
+
+    async def _request(*_args: object, **_kwargs: object) -> FakeResponse:
+        if not replies:
+            raise TimeoutError
+        return FakeResponse(status=200, json_data=replies.pop(0))
+
+    session = FakeSession(request_impl=_request)
+    return (
+        VodafoneStationUltraHubApi(base_url, "u", "p", cast("Any", session)),
+        session,
+    )
+
+
 def _acall(
     obj: object, method_name: str, *args: object, **kwargs: object
 ) -> Coroutine[object, object, object]:
@@ -168,70 +185,113 @@ def test_login_raises_when_missing_csrf(
         asyncio.run(api.login())
 
 
-def test_login_invalid_password(base_url: URL, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_login_force_logout_keeps_csrf_token(base_url: URL) -> None:
+    """Ensure force_logout reuses the current csrf token."""
+    api, _ = _replying_api(
+        base_url,
+        [
+            {"X_INTERNAL_ID": 7},
+            {"X_VODAFONE_WebUISecret": "test_secret"},
+            {},
+        ],
+    )
+    api.csrf_token = "old"
+    assert asyncio.run(api.login(force_logout=True)) is True
+    assert api.csrf_token == "old"
+
+
+def test_login_invalid_password(base_url: URL) -> None:
     """Ensure invalid password status raises CannotAuthenticate."""
-    api = _api(base_url)
-    api.csrf_token = "token"
-    replies = [
-        {"csrf_token": "t", "X_INTERNAL_ID": 7},
-        {"X_VODAFONE_WebUISecret": "test-secret"},
-        {"X_INTERNAL_Password_Status": "Invalid_PWD"},
-    ]
-
-    async def _auto(*_args: object, **_kwargs: object) -> object:
-        return replies.pop(0)
-
-    monkeypatch.setattr(api, "_auto_hub_request_page_result", _auto)
+    api, session = _replying_api(
+        base_url,
+        [
+            {"csrf_token": "t", "X_INTERNAL_ID": 7},
+            {"X_VODAFONE_WebUISecret": "test-secret"},
+            {"X_INTERNAL_Password_Status": "Invalid_PWD"},
+        ],
+    )
     with pytest.raises(CannotAuthenticate):
-        asyncio.run(api.login(force_logout=True))
+        asyncio.run(api.login())
     assert api.csrf_token == ""
-    cookie_jar = cast("FakeCookieJar", api.session.cookie_jar)
-    assert cookie_jar.cleared is True
+    assert session.cookie_jar.cleared is True
 
 
-def test_login_already_logged(base_url: URL, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Ensure duplicate-session status raises AlreadyLogged."""
-    api = _api(base_url)
-    api.csrf_token = "token"
-    replies = [
-        {"csrf_token": "t", "X_INTERNAL_ID": 7},
-        {"X_VODAFONE_WebUISecret": "test_secret"},
-        {"X_INTERNAL_Is_Duplicate": "true"},
+def test_login_duplicate_forces_logout(base_url: URL) -> None:
+    """Ensure a duplicate session is kicked with Push=true in the same session."""
+    api, session = _replying_api(
+        base_url,
+        [
+            {"csrf_token": "t", "X_INTERNAL_ID": 7},
+            {"X_VODAFONE_WebUISecret": "test_secret"},
+            {"X_INTERNAL_Is_Duplicate": "true"},
+            {"X_VODAFONE_WebUISecret": "test_secret"},
+            {"X_INTERNAL_Is_Duplicate": "false"},
+        ],
+    )
+    assert asyncio.run(api.login()) is True
+    login_payloads = [
+        cast("dict[str, str]", request["kwargs"]["data"])  # type: ignore[index]
+        for request in session.requests
+        if str(cast("tuple[object, ...]", request["args"])[1]).endswith(
+            "api/users/login.jst"
+        )
     ]
+    assert [payload["Push"] for payload in login_payloads] == ["false", "true"]
+    assert api.csrf_token == "t"
+    assert session.cookie_jar.cleared is False
 
-    async def _auto(*_args: object, **_kwargs: object) -> object:
-        return replies.pop(0)
 
-    monkeypatch.setattr(api, "_auto_hub_request_page_result", _auto)
+def test_login_already_logged(base_url: URL) -> None:
+    """Ensure a duplicate session surviving Push=true raises AlreadyLogged."""
+    api, session = _replying_api(
+        base_url,
+        [
+            {"csrf_token": "t", "X_INTERNAL_ID": 7},
+            {"X_VODAFONE_WebUISecret": "test_secret"},
+            {"X_INTERNAL_Is_Duplicate": "true"},
+            {"X_VODAFONE_WebUISecret": "test_secret"},
+            {"X_INTERNAL_Is_Duplicate": "true"},
+        ],
+    )
     with pytest.raises(AlreadyLogged):
-        asyncio.run(api.login(force_logout=True))
+        asyncio.run(api.login())
     assert api.csrf_token == ""
-    cookie_jar = cast("FakeCookieJar", api.session.cookie_jar)
-    assert cookie_jar.cleared is True
+    assert session.cookie_jar.cleared is True
 
 
+@pytest.mark.parametrize(
+    "replies",
+    [
+        pytest.param(
+            [{"csrf_token": "t", "X_INTERNAL_ID": 7}],
+            id="key_fetch",
+        ),
+        pytest.param(
+            [
+                {"csrf_token": "t", "X_INTERNAL_ID": 7},
+                {"X_VODAFONE_WebUISecret": "test_secret"},
+            ],
+            id="login_post",
+        ),
+        pytest.param(
+            [
+                {"csrf_token": "t", "X_INTERNAL_ID": 7},
+                {"X_VODAFONE_WebUISecret": "test_secret"},
+                {"X_INTERNAL_Is_Duplicate": "true"},
+            ],
+            id="retry_key_fetch",
+        ),
+    ],
+)
 def test_login_timeout_raises_cannot_connect(
-    base_url: URL, monkeypatch: pytest.MonkeyPatch
+    base_url: URL, replies: list[dict[str, Any]]
 ) -> None:
     """Ensure a login request timeout raises CannotConnect and cleans session."""
-    api = _api(base_url)
-    api.csrf_token = "token"
-    replies = [
-        {"csrf_token": "t", "X_INTERNAL_ID": 7},
-        {"X_VODAFONE_WebUISecret": "test_secret"},
-    ]
-
-    async def _auto(*_args: object, **_kwargs: object) -> object:
-        if not replies:
-            raise TimeoutError
-        return replies.pop(0)
-
-    monkeypatch.setattr(api, "_auto_hub_request_page_result", _auto)
+    api, session = _replying_api(base_url, replies)
     with pytest.raises(CannotConnect):
-        asyncio.run(api.login(force_logout=True))
+        asyncio.run(api.login())
     assert api.csrf_token == ""
-    cookie_jar = cast("FakeCookieJar", api.session.cookie_jar)
-    assert cookie_jar.cleared is True
+    assert session.cookie_jar.cleared is True
 
 
 def test_login_uses_ultrahub_timeout(base_url: URL) -> None:
@@ -254,38 +314,28 @@ def test_login_uses_ultrahub_timeout(base_url: URL) -> None:
     assert login_kwargs["timeout"] == ULTRAHUB_TIMEOUT
 
 
-def test_login_success_and_missing_secret(
-    base_url: URL, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_login_success_and_missing_secret(base_url: URL) -> None:
     """Ensure login succeeds with secret and fails when secret is missing."""
-    api = _api(base_url)
-    api.csrf_token = "token"
-    ok_replies = [
-        {"csrf_token": "t", "X_INTERNAL_ID": 7},
-        {"X_VODAFONE_WebUISecret": "test_secret"},
-        {},
-    ]
-
-    async def _auto_ok(*_args: object, **_kwargs: object) -> object:
-        return ok_replies.pop(0)
-
-    monkeypatch.setattr(api, "_auto_hub_request_page_result", _auto_ok)
-    assert asyncio.run(api.login(force_logout=True)) is True
+    api, _ = _replying_api(
+        base_url,
+        [
+            {"csrf_token": "t", "X_INTERNAL_ID": 7},
+            {"X_VODAFONE_WebUISecret": "test_secret"},
+            {},
+        ],
+    )
+    assert asyncio.run(api.login()) is True
     assert api.id == DEFAULT_DEVICE_ID
 
-    api2 = _api(base_url)
-    api2.csrf_token = "token"
-    missing_secret = [
-        {"csrf_token": "t", "X_INTERNAL_ID": 7},
-        {},
-    ]
-
-    async def _auto_bad(*_args: object, **_kwargs: object) -> object:
-        return missing_secret.pop(0)
-
-    monkeypatch.setattr(api2, "_auto_hub_request_page_result", _auto_bad)
+    api2, _ = _replying_api(
+        base_url,
+        [
+            {"csrf_token": "t", "X_INTERNAL_ID": 7},
+            {},
+        ],
+    )
     with pytest.raises(GenericLoginError):
-        asyncio.run(api2.login(force_logout=True))
+        asyncio.run(api2.login())
 
 
 def test_get_devices_data(base_url: URL, monkeypatch: pytest.MonkeyPatch) -> None:

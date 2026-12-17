@@ -70,19 +70,34 @@ class VodafoneStationUltraHubApi(VodafoneStationCommonApi):
         if self.csrf_token == "":
             raise CannotAuthenticate
 
-        returned_keys = await self._obtain_hub_keys()
+        reply_json = await self._post_login(push=False)
 
-        password = self._encrypt_string(
-            returned_keys["passphrase"], returned_keys["salt"]
-        )
-        payload = {
-            "__id": self.id,
-            "X_VODAFONE_Password": password,
-            "Push": str(force_logout).lower(),
-            "csrf_token": self.csrf_token,
-        }
+        if reply_json.get("X_INTERNAL_Is_Duplicate") == "true":
+            # Hub never expires a stale session; Push=true only kicks it
+            # when sent after a duplicate reply within the same session
+            _LOGGER.info("Duplicate session on %s, forcing logout", self.base_url.host)
+            reply_json = await self._post_login(push=True)
 
+            if reply_json.get("X_INTERNAL_Is_Duplicate") == "true":
+                await self._cleanup_session()
+                raise AlreadyLogged
+
+        return True
+
+    async def _post_login(self, push: bool) -> dict[str, Any]:
+        """Post encrypted credentials to the login page."""
         try:
+            returned_keys = await self._obtain_hub_keys()
+
+            password = self._encrypt_string(
+                returned_keys["passphrase"], returned_keys["salt"]
+            )
+            payload = {
+                "__id": self.id,
+                "X_VODAFONE_Password": password,
+                "Push": str(push).lower(),
+                "csrf_token": self.csrf_token,
+            }
             reply_json = await self._auto_hub_request_page_result(
                 HTTPMethod.POST,
                 "api/users/login.jst",
@@ -97,11 +112,7 @@ class VodafoneStationUltraHubApi(VodafoneStationCommonApi):
             await self._cleanup_session()
             raise CannotAuthenticate
 
-        if reply_json.get("X_INTERNAL_Is_Duplicate") == "true":
-            await self._cleanup_session()
-            raise AlreadyLogged
-
-        return True
+        return reply_json
 
     def _encrypt_string(self, passphrase: str, salt: bytes) -> str:
         """Encrypt the router password with the given passphrase and salt."""
