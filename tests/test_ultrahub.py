@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any, cast
 import meteorjson
 import pytest
 from aiohttp import ClientResponseError
+from yarl import URL
 
 from aiovodafone.const import ULTRAHUB_TIMEOUT, WIFI_DATA
 from aiovodafone.exceptions import (
@@ -28,8 +29,6 @@ from tests.conftest import FakeCookieJar, FakeResponse, FakeSession
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
-
-    from yarl import URL
 
 DEFAULT_DEVICE_ID = 7
 
@@ -55,6 +54,13 @@ def _replying_api(
         VodafoneStationUltraHubApi(base_url, "u", "p", cast("Any", session)),
         session,
     )
+
+
+def _requested_pages(session: FakeSession) -> list[str]:
+    return [
+        URL(str(cast("tuple[object, ...]", request["args"])[1])).path
+        for request in session.requests
+    ]
 
 
 def _acall(
@@ -236,6 +242,13 @@ def test_login_duplicate_forces_logout(base_url: URL) -> None:
             "api/users/login.jst"
         )
     ]
+    assert _requested_pages(session) == [
+        "/api/config/details.jst",
+        "/api/users/details.jst",
+        "/api/users/login.jst",
+        "/api/users/details.jst",
+        "/api/users/login.jst",
+    ]
     assert [payload["Push"] for payload in login_payloads] == ["false", "true"]
     assert api.csrf_token == "t"
     assert session.cookie_jar.cleared is False
@@ -255,6 +268,13 @@ def test_login_already_logged(base_url: URL) -> None:
     )
     with pytest.raises(AlreadyLogged):
         asyncio.run(api.login())
+    assert _requested_pages(session) == [
+        "/api/config/details.jst",
+        "/api/users/details.jst",
+        "/api/users/login.jst",
+        "/api/users/details.jst",
+        "/api/users/login.jst",
+    ]
     assert api.csrf_token == ""
     assert session.cookie_jar.cleared is True
 
