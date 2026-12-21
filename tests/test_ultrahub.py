@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 from http import HTTPMethod
 from pathlib import Path
 from types import SimpleNamespace
@@ -25,12 +26,15 @@ from aiovodafone.exceptions import (
     GenericResponseError,
 )
 from aiovodafone.models.ultrahub import VodafoneStationUltraHubApi
+from aiovodafone.sjcl import SJCL
 from tests.conftest import FakeCookieJar, FakeResponse, FakeSession
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
 
 DEFAULT_DEVICE_ID = 7
+FIRST_WEB_SECRET = "firstpass1salt0001"
+SECOND_WEB_SECRET = "secondpas2salt0002"
 
 
 def _api(base_url: URL) -> VodafoneStationUltraHubApi:
@@ -61,6 +65,13 @@ def _requested_pages(session: FakeSession) -> list[str]:
         URL(str(cast("tuple[object, ...]", request["args"])[1])).path
         for request in session.requests
     ]
+
+
+def _decrypt_password(payload: dict[str, str], web_secret: str) -> bytes:
+    # The hub derives passphrase and salt from the web secret, so salt is not sent
+    data = meteorjson.loads(payload["X_VODAFONE_Password"])
+    data["salt"] = base64.b64encode(web_secret[10:].encode()).decode()
+    return SJCL().decrypt(data, web_secret[:10])
 
 
 def _acall(
@@ -228,9 +239,9 @@ def test_login_duplicate_forces_logout(base_url: URL) -> None:
         base_url,
         [
             {"csrf_token": "t", "X_INTERNAL_ID": 7},
-            {"X_VODAFONE_WebUISecret": "test_secret"},
+            {"X_VODAFONE_WebUISecret": FIRST_WEB_SECRET},
             {"X_INTERNAL_Is_Duplicate": "true"},
-            {"X_VODAFONE_WebUISecret": "test_secret"},
+            {"X_VODAFONE_WebUISecret": SECOND_WEB_SECRET},
             {"X_INTERNAL_Is_Duplicate": "false"},
         ],
     )
@@ -250,6 +261,8 @@ def test_login_duplicate_forces_logout(base_url: URL) -> None:
         "/api/users/login.jst",
     ]
     assert [payload["Push"] for payload in login_payloads] == ["false", "true"]
+    assert _decrypt_password(login_payloads[0], FIRST_WEB_SECRET) == b"p"
+    assert _decrypt_password(login_payloads[1], SECOND_WEB_SECRET) == b"p"
     assert api.csrf_token == "t"
     assert session.cookie_jar.cleared is False
 
