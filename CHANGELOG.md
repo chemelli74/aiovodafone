@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.3.16 (2026-12-21)
+
+### Bug fixes
+
+- Force logout of stale ultrahub session on duplicate login ([`5836586`](https://github.com/chemelli74/aiovodafone/commit/5836586660f7afe2c4ca3aa854faa41d510c9b29))
+
+
 ## v3.3.15 (2026-12-11)
 
 ### Bug fixes
