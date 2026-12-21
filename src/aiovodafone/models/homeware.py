@@ -11,7 +11,7 @@ import secrets
 from http import HTTPMethod
 from typing import TYPE_CHECKING, Any, Final, cast
 
-import orjson
+import meteorjson
 
 from aiovodafone.api import VodafoneStationCommonApi, VodafoneStationDevice
 from aiovodafone.const import _LOGGER, DEVICES_SETTINGS, WIFI_DATA, WifiBand, WifiType
@@ -477,7 +477,7 @@ class VodafoneStationHomewareApi(VodafoneStationCommonApi):
         if not match:
             raise GenericLoginError("Could not find WiFi settings in page HTML")
 
-        return cast("dict[str, Any]", orjson.loads(match.group(1)))
+        return cast("dict[str, Any]", meteorjson.loads(match.group(1)))
 
     async def set_wifi_status(
         self,

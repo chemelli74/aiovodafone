@@ -9,7 +9,7 @@ Credits to https://github.com/berlincode/sjcl
 import base64
 from typing import Any, cast
 
-import orjson
+import meteorjson
 from Crypto.Cipher import AES
 from Crypto.Hash import SHA256
 from Crypto.Protocol.KDF import PBKDF2
@@ -56,7 +56,7 @@ def build_json_from_sjcl(encrypted_json: dict[str, Any]) -> str:
         if isinstance(v, bytes):
             encrypted_json[k] = v.decode("utf-8")
     # Dump to raw JSON string (no URL encoding)
-    return orjson.dumps(encrypted_json).decode("utf-8")
+    return meteorjson.dumps(encrypted_json).decode("utf-8")
 
 
 class SJCL:

@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: chemelli74/ha-core-dependency-check/label@0ce53675a52d2f728e7e9cd2dcdc4ec0e74348c4 # v1.3.1
+      - uses: chemelli74/ha-core-dependency-check/label@8abd464126285328c4691c8ba990b986a47f0938 # v1.3.2
 
   # Make sure commit messages follow the conventional commits convention:
   # https://www.conventionalcommits.org
@@ -138,7 +138,7 @@ jobs:
       - name: Create GitHub App token
         id: app-token
         if: github.event_name == 'push' && github.ref_name == 'main'
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

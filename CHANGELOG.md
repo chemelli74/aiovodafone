@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.3.15 (2026-12-11)
+
+### Bug fixes
+
+- Replace orjson with meteorjson ([`9c3a918`](https://github.com/chemelli74/aiovodafone/commit/9c3a9186c66b4b7a6c70a4756aa2280a9542c5a0))
+
+
 ## v3.3.14 (2026-11-22)
 
 ### Bug fixes
