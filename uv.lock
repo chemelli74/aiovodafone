@@ -196,7 +196,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "colorlog" },
+    { name = "colorlog", specifier = ">=6.12.0" },
     { name = "pytest", specifier = ">=9.2.0,<10" },
     { name = "pytest-cov", specifier = ">=7.1.0,<8" },
 ]
