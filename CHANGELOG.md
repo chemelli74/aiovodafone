@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.3.18 (2026-12-31)
+
+### Bug fixes
+
+- Raise cannotconnect on user_lang refresh transport errors ([`c5a4c4c`](https://github.com/chemelli74/aiovodafone/commit/c5a4c4c2eeee9b085d34c2be858c6cfebb0330b9))
+
+
 ## v3.3.17 (2026-12-31)
 
 ### Bug fixes
