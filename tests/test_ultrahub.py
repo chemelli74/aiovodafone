@@ -247,7 +247,7 @@ def test_login_duplicate_forces_logout(base_url: URL) -> None:
     )
     assert asyncio.run(api.login()) is True
     login_payloads = [
-        cast("dict[str, str]", request["kwargs"]["data"])  # type: ignore[index]
+        cast("dict[str, str]", cast("dict[str, object]", request["kwargs"])["data"])
         for request in session.requests
         if str(cast("tuple[object, ...]", request["args"])[1]).endswith(
             "api/users/login.jst"
