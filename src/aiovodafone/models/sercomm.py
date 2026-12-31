@@ -130,6 +130,12 @@ class VodafoneStationSercommApi(VodafoneStationCommonApi):
         _LOGGER.debug("encryption_key and salt obtained")
         return int(return_dict.get("delay_time") or 0)
 
+    async def _refresh_user_lang(self) -> None:
+        """Load encryption values and wait for the login back-off."""
+        if delay := await self._get_user_lang():
+            _LOGGER.debug("Waiting %s seconds for login back-off", delay)
+            await asyncio.sleep(delay)
+
     async def _encrypt_string(self, credential: str) -> str:
         """Encrypt username or password for login."""
         hash1_str = hmac.new(
@@ -323,7 +329,7 @@ class VodafoneStationSercommApi(VodafoneStationCommonApi):
             raise CannotConnect from exc
 
         await self._get_csrf_token(await reply.text())
-        await self._get_user_lang()
+        await self._refresh_user_lang()
         await self._set_cookie()
         await self._reset()
 
@@ -352,10 +358,8 @@ class VodafoneStationSercommApi(VodafoneStationCommonApi):
                     },
                 )
             except CannotAuthenticate:
-                # Honor the back-off; on some firmware this read rotates encryption_key
-                if delay := await self._get_user_lang():
-                    _LOGGER.debug("Waiting %s seconds for login back-off", delay)
-                    await asyncio.sleep(delay)
+                # On some firmware this read rotates encryption_key
+                await self._refresh_user_lang()
                 _LOGGER.debug("Login second try: username[plain], password[encrypted]")
                 logged = await self._login_json(
                     {

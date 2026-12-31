@@ -397,19 +397,28 @@ def test_login_plain_challenge_flow(
 
 
 @pytest.mark.parametrize(
-    ("delay", "expected_sleeps"),
+    ("delays", "expected_events"),
     [
-        pytest.param(0, [], id="no_delay"),
-        pytest.param(2, [2], id="delay"),
+        pytest.param([0, 0], ["lang", "login", "lang", "login"], id="no_delay"),
+        pytest.param(
+            [3, 0],
+            ["lang", "sleep 3", "login", "lang", "login"],
+            id="initial_delay",
+        ),
+        pytest.param(
+            [0, 2],
+            ["lang", "login", "lang", "sleep 2", "login"],
+            id="retry_delay",
+        ),
     ],
 )
 def test_login_encrypted_second_try(
     base_url: URL,
     monkeypatch: pytest.MonkeyPatch,
-    delay: int,
-    expected_sleeps: list[int],
+    delays: list[int],
+    expected_events: list[str],
 ) -> None:
-    """Ensure retry refreshes the key and waits the back-off delay."""
+    """Ensure each user_lang read is followed by its back-off before login."""
     api = _api(base_url)
     first = FakeResponse(
         text_data="<script>var csrf_token = 'TOKEN';</script>", json_data={}
@@ -424,24 +433,26 @@ def test_login_encrypted_second_try(
 
     attempts = iter([_raise_auth, _return_login])
     keys = iter(["key", "rotated"])
-    delays = iter([0, delay])
-    sleeps: list[float] = []
+    lang_delays = iter(delays)
+    events: list[str] = []
 
     async def _request(*_args: object, **_kwargs: object) -> object:
         return first
 
     async def _lang() -> int:
+        events.append("lang")
         api.encryption_key = next(keys)
         api.salt = "0011223344556677"
-        return next(delays)
+        return next(lang_delays)
 
     async def _sleep(seconds: float) -> None:
-        sleeps.append(seconds)
+        events.append(f"sleep {seconds}")
 
     async def _noop(*_args: object, **_kwargs: object) -> object:
         return None
 
     async def _login_json(payload: dict[str, object]) -> bool:
+        events.append("login")
         strategy = cast(
             "Callable[[dict[str, object]], Awaitable[bool]]",
             next(attempts),
@@ -456,7 +467,7 @@ def test_login_encrypted_second_try(
     monkeypatch.setattr(sercomm_mod.asyncio, "sleep", _sleep)
     assert asyncio.run(api.login()) is True
     assert api.encryption_key == "rotated"
-    assert sleeps == expected_sleeps
+    assert events == expected_events
 
 
 def test_get_devices_data_no_devices_and_parse_devices(
