@@ -104,7 +104,7 @@ def test_init_device_class_unsupported_type_raises(base_url: URL) -> None:
     with pytest.raises(ModelNotSupported):
         init_device_class(
             base_url,
-            "Unsupported".lower(),  # type: ignore[arg-type]
+            cast("DeviceType", "unsupported"),
             {"username": "u", "password": "p"},
             cast("Any", session),
         )
