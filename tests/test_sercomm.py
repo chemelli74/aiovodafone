@@ -358,6 +358,30 @@ def test_login_connection_error(base_url: URL, monkeypatch: pytest.MonkeyPatch) 
         asyncio.run(api.login())
 
 
+@pytest.mark.parametrize(
+    "error",
+    [
+        pytest.param(TimeoutError(), id="timeout"),
+        pytest.param(
+            ClientConnectorError(cast("Any", object()), OSError("down")),
+            id="connector",
+        ),
+    ],
+)
+def test_refresh_user_lang_connection_error(
+    base_url: URL, monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    """Ensure user_lang transport failures are converted to CannotConnect."""
+    api = _api(base_url)
+
+    async def _request(*_args: object, **_kwargs: object) -> object:
+        raise error
+
+    monkeypatch.setattr(api, "_request_page_result", _request)
+    with pytest.raises(CannotConnect):
+        asyncio.run(_acall(api, "_refresh_user_lang"))
+
+
 def test_login_plain_challenge_flow(
     base_url: URL, monkeypatch: pytest.MonkeyPatch
 ) -> None:
