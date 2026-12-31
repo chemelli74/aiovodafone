@@ -132,7 +132,12 @@ class VodafoneStationSercommApi(VodafoneStationCommonApi):
 
     async def _refresh_user_lang(self) -> None:
         """Load encryption values and wait for the login back-off."""
-        if delay := await self._get_user_lang():
+        try:
+            delay = await self._get_user_lang()
+        except (asyncio.exceptions.TimeoutError, ClientConnectorError) as exc:
+            _LOGGER.warning("Connection error for %s", self.base_url.host)
+            raise CannotConnect from exc
+        if delay:
             _LOGGER.debug("Waiting %s seconds for login back-off", delay)
             await asyncio.sleep(delay)
 
