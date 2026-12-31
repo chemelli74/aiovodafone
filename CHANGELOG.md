@@ -1,5 +1,17 @@
 # Changelog
 
+## v3.3.17 (2026-12-31)
+
+### Bug fixes
+
+- Refresh encryption key and honor back-off before login retry ([`14d74fe`](https://github.com/chemelli74/aiovodafone/commit/14d74feb139b823e2bac1a7ce243a304e81444f4))
+
+
+### Build system
+
+- Add lower bounds to all dependencies ([`b8832f3`](https://github.com/chemelli74/aiovodafone/commit/b8832f369e37b46d8aa8628bdc26f0af187a42c4))
+
+
 ## v3.3.16 (2026-12-21)
 
 ### Bug fixes
