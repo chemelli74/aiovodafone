@@ -58,6 +58,7 @@ class VodafoneStationSercommApi(VodafoneStationCommonApi):
         """Initialize Sercomm API."""
         super().__init__(url, username, password, session)
         self._wifi_plain_data: dict[str, str] = {}
+        self._wifi_band_before_guest = False
         self._sjcl_iterations = 1000
         self._sjcl_dklen = 16
 
@@ -254,7 +255,7 @@ class VodafoneStationSercommApi(VodafoneStationCommonApi):
             return True
 
         if wifi_type is WifiType.GUEST:
-            return str(wifi_plain_data["wifi_Frenquency_guest"]) == "both"
+            return wifi_plain_data.get("wifi_Frenquency_guest") == "both"
 
         return False
 
@@ -269,6 +270,10 @@ class VodafoneStationSercommApi(VodafoneStationCommonApi):
         }
 
         _LOGGER.debug("Decrypted Wi-Fi data: %s", wifi_plain_data)
+
+        # Some firmwares (FG4278A AGSGP_1.0.9) put the band before "_guest",
+        # e.g. "wifi_ssid_5g_guest" instead of "wifi_ssid_guest_5g"
+        self._wifi_band_before_guest = "wifi_ssid_5g_guest" in wifi_plain_data
 
         wifi_data: dict[str, Any] = {WIFI_DATA: {}}
 
@@ -308,7 +313,11 @@ class VodafoneStationSercommApi(VodafoneStationCommonApi):
         wifi = "" if wifi_type == WifiType.MAIN else "_guest"
         wifi_band = "" if band == WifiBand.BAND_2_4_GHZ else "_5g"
 
-        return f"{wifi}{wifi_band}"
+        return (
+            f"{wifi_band}{wifi}"
+            if self._wifi_band_before_guest
+            else f"{wifi}{wifi_band}"
+        )
 
     def convert_uptime(self, uptime: str) -> datetime:
         """Convert router uptime to last boot datetime."""

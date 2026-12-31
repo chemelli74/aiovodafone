@@ -306,6 +306,20 @@ def test_build_payload_and_wifi_helpers(base_url: URL) -> None:
         )
         == "_guest_5g"
     )
+    band_before_guest_attr = "_wifi_band_before_guest"
+    setattr(api, band_before_guest_attr, True)
+    assert (
+        asyncio.run(
+            _acall(api, "_get_wifi_format", WifiType.GUEST, WifiBand.BAND_5_GHZ)
+        )
+        == "_5g_guest"
+    )
+    assert (
+        asyncio.run(
+            _acall(api, "_get_wifi_format", WifiType.GUEST, WifiBand.BAND_2_4_GHZ)
+        )
+        == "_guest"
+    )
 
 
 def test_format_sensor_wifi_data(
