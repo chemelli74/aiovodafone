@@ -144,17 +144,28 @@ def test_get_csrf_token_empty_token_returns_without_setting(
     assert api.csrf_token == ""
 
 
+@pytest.mark.parametrize(
+    ("extra", "expected_delay"),
+    [
+        pytest.param({}, 0, id="no_delay_field"),
+        pytest.param({"delay_time": "0"}, 0, id="no_delay"),
+        pytest.param({"delay_time": "2"}, 2, id="delay"),
+    ],
+)
 def test_get_user_lang_assigns_encryption_values(
-    base_url: URL, monkeypatch: pytest.MonkeyPatch
+    base_url: URL,
+    monkeypatch: pytest.MonkeyPatch,
+    extra: dict[str, str],
+    expected_delay: int,
 ) -> None:
-    """Ensure user_lang call sets encryption key and salt."""
+    """Ensure user_lang call sets encryption key and salt and returns delay."""
     api = _api(base_url)
 
     async def _get(*_args: object, **_kwargs: object) -> object:
-        return {"encryption_key": "enc", "salt": "0011"}
+        return {"encryption_key": "enc", "salt": "0011"} | extra
 
     monkeypatch.setattr(api, "_get_sercomm_page", _get)
-    asyncio.run(_acall(api, "_get_user_lang"))
+    assert asyncio.run(_acall(api, "_get_user_lang")) == expected_delay
     assert api.encryption_key == "enc"
     assert api.salt == "0011"
 
@@ -359,9 +370,10 @@ def test_login_plain_challenge_flow(
     async def _request(*_args: object, **_kwargs: object) -> object:
         return first
 
-    async def _lang() -> None:
+    async def _lang() -> int:
         api.encryption_key = ""
         api.salt = "0011223344556677"
+        return 0
 
     async def _set() -> None:
         return None
@@ -384,10 +396,29 @@ def test_login_plain_challenge_flow(
     assert asyncio.run(api.login()) is True
 
 
+@pytest.mark.parametrize(
+    ("delays", "expected_events"),
+    [
+        pytest.param([0, 0], ["lang", "login", "lang", "login"], id="no_delay"),
+        pytest.param(
+            [3, 0],
+            ["lang", "sleep 3", "login", "lang", "login"],
+            id="initial_delay",
+        ),
+        pytest.param(
+            [0, 2],
+            ["lang", "login", "lang", "sleep 2", "login"],
+            id="retry_delay",
+        ),
+    ],
+)
 def test_login_encrypted_second_try(
-    base_url: URL, monkeypatch: pytest.MonkeyPatch
+    base_url: URL,
+    monkeypatch: pytest.MonkeyPatch,
+    delays: list[int],
+    expected_events: list[str],
 ) -> None:
-    """Ensure login retries with plain username after auth failure."""
+    """Ensure each user_lang read is followed by its back-off before login."""
     api = _api(base_url)
     first = FakeResponse(
         text_data="<script>var csrf_token = 'TOKEN';</script>", json_data={}
@@ -397,21 +428,31 @@ def test_login_encrypted_second_try(
         raise CannotAuthenticate
 
     async def _return_login(payload: dict[str, object]) -> bool:
-        return bool(payload["LoginName"] == api.username)
+        password = await _acall(api, "_encrypt_string", api.password)
+        return payload["LoginName"] == api.username and payload["LoginPWD"] == password
 
     attempts = iter([_raise_auth, _return_login])
+    keys = iter(["key", "rotated"])
+    lang_delays = iter(delays)
+    events: list[str] = []
 
     async def _request(*_args: object, **_kwargs: object) -> object:
         return first
 
-    async def _lang() -> None:
-        api.encryption_key = "key"
+    async def _lang() -> int:
+        events.append("lang")
+        api.encryption_key = next(keys)
         api.salt = "0011223344556677"
+        return next(lang_delays)
+
+    async def _sleep(seconds: float) -> None:
+        events.append(f"sleep {seconds}")
 
     async def _noop(*_args: object, **_kwargs: object) -> object:
         return None
 
     async def _login_json(payload: dict[str, object]) -> bool:
+        events.append("login")
         strategy = cast(
             "Callable[[dict[str, object]], Awaitable[bool]]",
             next(attempts),
@@ -423,7 +464,10 @@ def test_login_encrypted_second_try(
     monkeypatch.setattr(api, "_set_cookie", _noop)
     monkeypatch.setattr(api, "_reset", _noop)
     monkeypatch.setattr(api, "_login_json", _login_json)
+    monkeypatch.setattr(sercomm_mod.asyncio, "sleep", _sleep)
     assert asyncio.run(api.login()) is True
+    assert api.encryption_key == "rotated"
+    assert events == expected_events
 
 
 def test_get_devices_data_no_devices_and_parse_devices(
