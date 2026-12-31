@@ -1,5 +1,23 @@
 # Changelog
 
+## v3.3.19 (2026-12-31)
+
+### Bug fixes
+
+- Update dependency @commitlint/config-conventional to ^21.3.0 ([`f3db663`](https://github.com/chemelli74/aiovodafone/commit/f3db66312bc98290e470524ac03fb65e0547b983))
+
+
+### Testing
+
+- Replace type ignores with casts ([`ed22ed3`](https://github.com/chemelli74/aiovodafone/commit/ed22ed3e321da939b02be34b0af41436aca5b773))
+
+
+### Build system
+
+- Bump npm ranges along with the lock file ([`61d8da1`](https://github.com/chemelli74/aiovodafone/commit/61d8da1ff2bfcb9d1edd7087a3ff7b868aa17402))
+- Keep devcontainer-lock.json up to date ([`2a5cddf`](https://github.com/chemelli74/aiovodafone/commit/2a5cddfad5f65dfe4d3cf9469ef04255d1816e9c))
+
+
 ## v3.3.18 (2026-12-31)
 
 ### Bug fixes
