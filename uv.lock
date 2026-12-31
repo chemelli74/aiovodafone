@@ -168,7 +168,7 @@ wheels = [
 
 [[package]]
 name = "aiovodafone"
-version = "3.3.17"
+version = "3.3.19"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },
