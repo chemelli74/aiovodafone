@@ -1,5 +1,17 @@
 # Changelog
 
+## v3.3.20 (2027-01-01)
+
+### Bug fixes
+
+- Support fg4278a wi-fi keys without split/guest frequency ([`a117097`](https://github.com/chemelli74/aiovodafone/commit/a1170973b2032af3dc06bfdb41b952f2daab7902))
+
+
+### Documentation
+
+- Add instructions for ai coding agents ([`5ccf313`](https://github.com/chemelli74/aiovodafone/commit/5ccf313c1a271e6484ff0b487e57b611767bf8bb))
+
+
 ## v3.3.19 (2026-12-31)
 
 ### Bug fixes
